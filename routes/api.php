@@ -4,6 +4,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\CreditController;
 
 // Version 1 API Routes
 Route::prefix('v1')->group(function () {
@@ -13,10 +14,20 @@ Route::prefix('v1')->group(function () {
 
     // Protected routes (require authentication)
     Route::middleware('auth:sanctum')->group(function () {
+        // Auth routes
         Route::post('/logout', [AuthController::class, 'logout']);
-        Route::get('/users', [UserController::class, 'index']);
         Route::get('/user', function (Request $request) {
             return $request->user();
+        });
+
+        // User routes (Admin only)
+        Route::get('/users', [UserController::class, 'index']);
+
+        // Credit routes
+        Route::prefix('credits')->group(function () {
+            Route::get('/balance', [CreditController::class, 'balance']);
+            Route::post('/add', [CreditController::class, 'add']); // Admin only
+            Route::post('/deduct', [CreditController::class, 'deduct']);
         });
     });
 });

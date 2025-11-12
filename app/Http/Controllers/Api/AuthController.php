@@ -24,7 +24,9 @@ class AuthController extends Controller
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
-            'password' => Hash::make($request->password)
+            'password' => Hash::make($request->password),
+            'role' => 'user', // Default role is 'user'
+            'credit_points' => 100, // Give new users 100 credits
         ]);
 
         $token = $user->createToken('api-token')->plainTextToken;

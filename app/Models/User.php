@@ -22,6 +22,8 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'role',
+        'credit_points',
     ];
 
     /**
@@ -44,6 +46,44 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'credit_points' => 'decimal:2',
         ];
+    }
+
+    /**
+     * Check if user is admin
+     */
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
+    }
+
+    /**
+     * Check if user has enough credits
+     */
+    public function hasCredits(float $amount): bool
+    {
+        return $this->credit_points >= $amount;
+    }
+
+    /**
+     * Add credits to user
+     */
+    public function addCredits(float $amount): void
+    {
+        $this->increment('credit_points', $amount);
+    }
+
+    /**
+     * Deduct credits from user
+     */
+    public function deductCredits(float $amount): bool
+    {
+        if (!$this->hasCredits($amount)) {
+            return false;
+        }
+
+        $this->decrement('credit_points', $amount);
+        return true;
     }
 }
