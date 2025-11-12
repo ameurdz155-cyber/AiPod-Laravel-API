@@ -438,6 +438,268 @@
                 ]
             }
         },
+        "/api/v1/images/generate": {
+            "post": {
+                "tags": [
+                    "Image Generation",
+                    "v1"
+                ],
+                "summary": "Generate an image from text prompt",
+                "description": "Generate an image using the configured image generation model. Requires Bearer token authentication. Deducts credits from user balance.",
+                "operationId": "9514a3b24f54284519d7b34928ddee9d",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "prompt"
+                                ],
+                                "properties": {
+                                    "prompt": {
+                                        "type": "string",
+                                        "example": "A beautiful sunset over mountains"
+                                    },
+                                    "width": {
+                                        "description": "Image width (optional)",
+                                        "type": "integer",
+                                        "example": 1024
+                                    },
+                                    "height": {
+                                        "description": "Image height (optional)",
+                                        "type": "integer",
+                                        "example": 1024
+                                    },
+                                    "samples": {
+                                        "description": "Number of images to generate (optional, default: 1)",
+                                        "type": "integer",
+                                        "example": 1
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Image generated successfully",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "model": {
+                                            "type": "string",
+                                            "example": "gemini-2.5-flash-image"
+                                        },
+                                        "images": {
+                                            "description": "Array of base64 encoded images or URLs",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "credits_used": {
+                                            "type": "number",
+                                            "format": "float",
+                                            "example": 10
+                                        },
+                                        "remaining_credits": {
+                                            "type": "number",
+                                            "format": "float",
+                                            "example": 90
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request or insufficient credits",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthenticated - Bearer token required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/images/upscale": {
+            "post": {
+                "tags": [
+                    "Image Generation",
+                    "v1"
+                ],
+                "summary": "Upscale an image",
+                "description": "Upscale an image using the configured upscale model. Requires Bearer token authentication. Deducts credits from user balance.",
+                "operationId": "da8c7930e18c3419d077c5a23df19dec",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "image"
+                                ],
+                                "properties": {
+                                    "image": {
+                                        "description": "Base64 encoded image or image URL",
+                                        "type": "string",
+                                        "example": "base64_encoded_image_data"
+                                    },
+                                    "scale": {
+                                        "description": "Upscale factor (2x, 4x, etc.)",
+                                        "type": "integer",
+                                        "example": 2
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Image upscaled successfully",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "model": {
+                                            "type": "string",
+                                            "example": "imagen-03-002"
+                                        },
+                                        "image": {
+                                            "description": "Base64 encoded upscaled image",
+                                            "type": "string"
+                                        },
+                                        "credits_used": {
+                                            "type": "number",
+                                            "format": "float",
+                                            "example": 5
+                                        },
+                                        "remaining_credits": {
+                                            "type": "number",
+                                            "format": "float",
+                                            "example": 95
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request or insufficient credits",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthenticated - Bearer token required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/images/settings": {
+            "get": {
+                "tags": [
+                    "Image Generation",
+                    "v1"
+                ],
+                "summary": "Get image generation settings",
+                "description": "Get the current image generation model and upscale model. Requires Bearer token authentication.",
+                "operationId": "786f057e0184884d9f066708ca42b5fd",
+                "responses": {
+                    "200": {
+                        "description": "Settings retrieved successfully",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "image_generation_model": {
+                                            "type": "string",
+                                            "example": "gemini-2.5-flash-image"
+                                        },
+                                        "upscale_model": {
+                                            "type": "string",
+                                            "example": "imagen-03-002"
+                                        },
+                                        "credits_per_generation": {
+                                            "type": "number",
+                                            "example": 10
+                                        },
+                                        "credits_per_upscale": {
+                                            "type": "number",
+                                            "example": 5
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthenticated - Bearer token required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/api/v1/users": {
             "get": {
                 "tags": [
@@ -561,6 +823,10 @@
         {
             "name": "Credits",
             "description": "Credits"
+        },
+        {
+            "name": "Image Generation",
+            "description": "Image Generation"
         },
         {
             "name": "Users",

@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\CreditController;
+use App\Http\Controllers\Api\ImageController;
 
 // Version 1 API Routes
 Route::prefix('v1')->group(function () {
@@ -29,6 +30,13 @@ Route::prefix('v1')->group(function () {
             Route::get('/balance', [CreditController::class, 'balance']);
             Route::post('/add', [CreditController::class, 'add']); // Admin only
             Route::post('/deduct', [CreditController::class, 'deduct']);
+        });
+
+        // Image generation routes
+        Route::prefix('images')->group(function () {
+            Route::post('/generate', [ImageController::class, 'generate']);
+            Route::post('/upscale', [ImageController::class, 'upscale']);
+            Route::get('/settings', [ImageController::class, 'settings']);
         });
     });
 });

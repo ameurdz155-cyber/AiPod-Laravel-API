@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'google_ai' => [
+        'api_key' => env('GOOGLE_AI_API_KEY'),
+        // Note: Image model is configured in Admin Settings (settings table)
+        // Fallback default is 'gemini-2.5-flash-image' in Setting::getImageModel()
+    ],
+
 ];
