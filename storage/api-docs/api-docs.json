@@ -603,9 +603,136 @@
                     "Image Generation",
                     "v1"
                 ],
-                "summary": "Edit or upscale an image",
-                "description": "Edit, enhance, or upscale an image using Google Gemini 2.5 Flash Image. Upload an image file and provide instructions. Requires Bearer token authentication.",
+                "summary": "Upscale an image using Imagen",
+                "description": "Upscale an image to higher resolution using Google Imagen. Supports 2x, 3x, or 4x upscaling. Requires Bearer token authentication.",
                 "operationId": "da8c7930e18c3419d077c5a23df19dec",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "image",
+                                    "upscale_factor"
+                                ],
+                                "properties": {
+                                    "image": {
+                                        "description": "Image file to upscale (max 7MB, formats: jpg, png, webp)",
+                                        "type": "string",
+                                        "format": "binary"
+                                    },
+                                    "upscale_factor": {
+                                        "description": "Upscaling factor",
+                                        "type": "string",
+                                        "enum": [
+                                            "x2",
+                                            "x3",
+                                            "x4"
+                                        ],
+                                        "example": "x2"
+                                    },
+                                    "add_watermark": {
+                                        "description": "Add watermark to output (default: true)",
+                                        "type": "boolean",
+                                        "example": false
+                                    },
+                                    "output_mime_type": {
+                                        "description": "Output format",
+                                        "type": "string",
+                                        "enum": [
+                                            "image/png",
+                                            "image/jpeg"
+                                        ],
+                                        "example": "image/png"
+                                    },
+                                    "compression_quality": {
+                                        "description": "JPEG compression quality (0-100, default: 75)",
+                                        "type": "integer",
+                                        "example": 85
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Image upscaled successfully",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "model": {
+                                            "type": "string",
+                                            "example": "imagen-4.0-upscale-preview"
+                                        },
+                                        "image": {
+                                            "description": "Upscaled image URL",
+                                            "type": "string",
+                                            "example": "http://127.0.0.1:8000/assets/images/img_20251112143530_f9k2h4x7.png"
+                                        },
+                                        "upscale_factor": {
+                                            "type": "string",
+                                            "example": "x2"
+                                        },
+                                        "credits_used": {
+                                            "type": "number",
+                                            "format": "float",
+                                            "example": 5
+                                        },
+                                        "remaining_credits": {
+                                            "type": "number",
+                                            "format": "float",
+                                            "example": 95
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request or insufficient credits",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthenticated - Bearer token required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/images/edit": {
+            "post": {
+                "tags": [
+                    "Image Generation",
+                    "v1"
+                ],
+                "summary": "Edit an image using Gemini AI",
+                "description": "Edit, enhance, or transform an image using Google Gemini 2.5 Flash Image with AI instructions. Requires Bearer token authentication.",
+                "operationId": "46dc3f30cfda2f87f6d4f6b5a78c924b",
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -617,7 +744,7 @@
                                 ],
                                 "properties": {
                                     "image": {
-                                        "description": "Image file to edit/upscale (max 7MB, formats: jpg, png, webp)",
+                                        "description": "Image file to edit (max 7MB, formats: jpg, png, webp)",
                                         "type": "string",
                                         "format": "binary"
                                     },
@@ -697,7 +824,7 @@
                                             "example": "gemini-2.5-flash-image"
                                         },
                                         "image": {
-                                            "description": "Enhanced image URL",
+                                            "description": "Edited image URL",
                                             "type": "string",
                                             "example": "http://127.0.0.1:8000/assets/images/img_20251112143530_f9k2h4x7.png"
                                         },

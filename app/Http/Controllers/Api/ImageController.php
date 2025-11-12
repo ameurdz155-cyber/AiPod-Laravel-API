@@ -67,8 +67,7 @@ class ImageController extends Controller
             'prompt' => 'required|string|max:2000',
             'aspect_ratio' => 'nullable|string|in:1:1,2:3,3:2,3:4,4:3,4:5,5:4,9:16,16:9,21:9',
             'num_images' => 'nullable|integer|min:1|max:10',
-            'reference_images' => 'nullable|array|max:3',
-            'reference_images.*' => 'image|mimes:jpeg,png,jpg,webp|max:7168', // 7MB in KB
+            'reference_images.*' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:7168', // 7MB in KB
             'temperature' => 'nullable|numeric|min:0|max:2',
             'top_p' => 'nullable|numeric|min:0|max:1',
             'max_output_tokens' => 'nullable|integer|min:1|max:32768',
@@ -98,7 +97,22 @@ class ImageController extends Controller
             // Process reference images if provided
             $referenceImages = [];
             if ($request->hasFile('reference_images')) {
-                foreach ($request->file('reference_images') as $image) {
+                $uploadedFiles = $request->file('reference_images');
+                
+                // Ensure it's an array
+                if (!is_array($uploadedFiles)) {
+                    $uploadedFiles = [$uploadedFiles];
+                }
+                
+                // Check max 3 images
+                if (count($uploadedFiles) > 3) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Maximum 3 reference images allowed'
+                    ], 400);
+                }
+                
+                foreach ($uploadedFiles as $image) {
                     $imageData = base64_encode(file_get_contents($image->getRealPath()));
                     $mimeType = $image->getMimeType();
                     $referenceImages[] = [
@@ -311,8 +325,8 @@ class ImageController extends Controller
      *
      * @OA\Post(
      *     path="/api/v1/images/upscale",
-     *     summary="Edit or upscale an image",
-     *     description="Edit, enhance, or upscale an image using Google Gemini 2.5 Flash Image. Upload an image file and provide instructions. Requires Bearer token authentication.",
+     *     summary="Upscale an image using Imagen",
+     *     description="Upscale an image to higher resolution using Google Imagen. Supports 2x, 3x, or 4x upscaling. Requires Bearer token authentication.",
      *     tags={"Image Generation","v1"},
      *     security={{"sanctum":{}}},
      *     @OA\RequestBody(
@@ -320,25 +334,23 @@ class ImageController extends Controller
      *         @OA\MediaType(
      *             mediaType="multipart/form-data",
      *             @OA\Schema(
-     *                 required={"image", "prompt"},
-     *                 @OA\Property(property="image", type="string", format="binary", description="Image file to edit/upscale (max 7MB, formats: jpg, png, webp)"),
-     *                 @OA\Property(property="prompt", type="string", example="Enhance quality, add vibrant colors, and improve details", description="Instructions for image editing"),
-     *                 @OA\Property(property="aspect_ratio", type="string", example="16:9", description="Output aspect ratio", enum={"1:1", "3:2", "2:3", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"}),
-     *                 @OA\Property(property="temperature", type="number", format="float", example=1.0, description="Controls creativity (0.0-2.0)"),
-     *                 @OA\Property(property="top_p", type="number", format="float", example=0.95, description="Nucleus sampling (0.0-1.0)"),
-     *                 @OA\Property(property="max_output_tokens", type="integer", example=8192, description="Maximum tokens in response"),
-     *                 @OA\Property(property="seed", type="integer", example=12345, description="Random seed for consistent results"),
-     *                 @OA\Property(property="safety_block_threshold", type="string", example="BLOCK_MEDIUM_AND_ABOVE", enum={"BLOCK_NONE", "BLOCK_LOW_AND_ABOVE", "BLOCK_MEDIUM_AND_ABOVE", "BLOCK_ONLY_HIGH"})
+     *                 required={"image", "upscale_factor"},
+     *                 @OA\Property(property="image", type="string", format="binary", description="Image file to upscale (max 7MB, formats: jpg, png, webp)"),
+     *                 @OA\Property(property="upscale_factor", type="string", example="x2", description="Upscaling factor", enum={"x2", "x3", "x4"}),
+     *                 @OA\Property(property="add_watermark", type="boolean", example=false, description="Add watermark to output (default: true)"),
+     *                 @OA\Property(property="output_mime_type", type="string", example="image/png", description="Output format", enum={"image/png", "image/jpeg"}),
+     *                 @OA\Property(property="compression_quality", type="integer", example=85, description="JPEG compression quality (0-100, default: 75)")
      *             )
      *         )
      *     ),
      *     @OA\Response(
      *         response=200,
-     *         description="Image edited successfully",
+     *         description="Image upscaled successfully",
      *         @OA\JsonContent(
      *             @OA\Property(property="success", type="boolean", example=true),
-     *             @OA\Property(property="model", type="string", example="gemini-2.5-flash-image"),
-     *             @OA\Property(property="image", type="string", example="http://127.0.0.1:8000/assets/images/img_20251112143530_f9k2h4x7.png", description="Enhanced image URL"),
+     *             @OA\Property(property="model", type="string", example="imagen-4.0-upscale-preview"),
+     *             @OA\Property(property="image", type="string", example="http://127.0.0.1:8000/assets/images/img_20251112143530_f9k2h4x7.png", description="Upscaled image URL"),
+     *             @OA\Property(property="upscale_factor", type="string", example="x2"),
      *             @OA\Property(property="credits_used", type="number", format="float", example=5),
      *             @OA\Property(property="remaining_credits", type="number", format="float", example=95)
      *         )
@@ -356,6 +368,120 @@ class ImageController extends Controller
      * )
      */
     public function upscale(Request $request)
+    {
+        $request->validate([
+            'image' => 'required|image|mimes:jpeg,png,jpg,webp|max:7168', // 7MB in KB
+            'upscale_factor' => 'required|string|in:x2,x3,x4',
+            'add_watermark' => 'nullable|in:true,false,1,0',
+            'output_mime_type' => 'nullable|string|in:image/png,image/jpeg',
+            'compression_quality' => 'nullable|integer|min:0|max:100',
+        ]);
+
+        $user = $request->user();
+        $creditsRequired = 5;
+
+        // Check if user has enough credits
+        if ($user->credit_points < $creditsRequired) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Insufficient credits',
+                'required' => $creditsRequired,
+                'available' => $user->credit_points
+            ], 400);
+        }
+
+        try {
+            // Get the upscale model from settings
+            $model = Setting::getUpscaleModel() ?? 'imagen-4.0-upscale-preview';
+            
+            // Process uploaded image file
+            $image = $request->file('image');
+            $imageData = base64_encode(file_get_contents($image->getRealPath()));
+            
+            // Convert string boolean to actual boolean
+            $addWatermark = filter_var($request->input('add_watermark', true), FILTER_VALIDATE_BOOLEAN);
+            
+            // Call Imagen Upscale API
+            $upscaledImage = $this->callImagenUpscaleAPI(
+                imageData: $imageData,
+                upscaleFactor: $request->input('upscale_factor'),
+                model: $model,
+                addWatermark: $addWatermark,
+                outputMimeType: $request->input('output_mime_type', 'image/png'),
+                compressionQuality: $request->input('compression_quality', 75)
+            );
+
+            // Deduct credits only after successful upscaling
+            $user->deductCredits($creditsRequired);
+
+            return response()->json([
+                'success' => true,
+                'model' => $model,
+                'image' => $upscaledImage,
+                'upscale_factor' => $request->input('upscale_factor'),
+                'credits_used' => $creditsRequired,
+                'remaining_credits' => $user->fresh()->credit_points
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to upscale image',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Edit an image with Gemini
+     *
+     * @OA\Post(
+     *     path="/api/v1/images/edit",
+     *     summary="Edit an image using Gemini AI",
+     *     description="Edit, enhance, or transform an image using Google Gemini 2.5 Flash Image with AI instructions. Requires Bearer token authentication.",
+     *     tags={"Image Generation","v1"},
+     *     security={{"sanctum":{}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\MediaType(
+     *             mediaType="multipart/form-data",
+     *             @OA\Schema(
+     *                 required={"image", "prompt"},
+     *                 @OA\Property(property="image", type="string", format="binary", description="Image file to edit (max 7MB, formats: jpg, png, webp)"),
+     *                 @OA\Property(property="prompt", type="string", example="Enhance quality, add vibrant colors, and improve details", description="Instructions for image editing"),
+     *                 @OA\Property(property="aspect_ratio", type="string", example="16:9", description="Output aspect ratio", enum={"1:1", "3:2", "2:3", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"}),
+     *                 @OA\Property(property="temperature", type="number", format="float", example=1.0, description="Controls creativity (0.0-2.0)"),
+     *                 @OA\Property(property="top_p", type="number", format="float", example=0.95, description="Nucleus sampling (0.0-1.0)"),
+     *                 @OA\Property(property="max_output_tokens", type="integer", example=8192, description="Maximum tokens in response"),
+     *                 @OA\Property(property="seed", type="integer", example=12345, description="Random seed for consistent results"),
+     *                 @OA\Property(property="safety_block_threshold", type="string", example="BLOCK_MEDIUM_AND_ABOVE", enum={"BLOCK_NONE", "BLOCK_LOW_AND_ABOVE", "BLOCK_MEDIUM_AND_ABOVE", "BLOCK_ONLY_HIGH"})
+     *             )
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Image edited successfully",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="model", type="string", example="gemini-2.5-flash-image"),
+     *             @OA\Property(property="image", type="string", example="http://127.0.0.1:8000/assets/images/img_20251112143530_f9k2h4x7.png", description="Edited image URL"),
+     *             @OA\Property(property="credits_used", type="number", format="float", example=5),
+     *             @OA\Property(property="remaining_credits", type="number", format="float", example=95)
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=400,
+     *         description="Bad request or insufficient credits",
+     *         @OA\JsonContent(ref="#/components/schemas/Error")
+     *     ),
+     *     @OA\Response(
+     *         response=401,
+     *         description="Unauthenticated - Bearer token required",
+     *         @OA\JsonContent(ref="#/components/schemas/Error")
+     *     )
+     * )
+     */
+    public function edit(Request $request)
     {
         $request->validate([
             'image' => 'required|image|mimes:jpeg,png,jpg,webp|max:7168', // 7MB in KB
@@ -382,8 +508,8 @@ class ImageController extends Controller
         }
 
         try {
-            // Get the configured upscale model (fallback to image generation model)
-            $model = Setting::getUpscaleModel() ?? Setting::getImageModel() ?? 'gemini-2.5-flash-image';
+            // Use Gemini for image editing
+            $model = Setting::getImageModel() ?? 'gemini-2.5-flash-image';
             
             // Process uploaded image file
             $image = $request->file('image');
@@ -391,7 +517,7 @@ class ImageController extends Controller
             $mimeType = $image->getMimeType();
             
             // Call Google Gemini API for image editing with all parameters
-            $enhancedImage = $this->callGeminiImageEditAPI(
+            $editedImage = $this->callGeminiImageEditAPI(
                 imageData: $imageData,
                 mimeType: $mimeType,
                 prompt: $request->input('prompt'),
@@ -404,13 +530,13 @@ class ImageController extends Controller
                 safetyThreshold: $request->input('safety_block_threshold')
             );
 
-            // Deduct credits only after successful enhancement
+            // Deduct credits only after successful editing
             $user->deductCredits($creditsRequired);
 
             return response()->json([
                 'success' => true,
                 'model' => $model,
-                'image' => $enhancedImage,
+                'image' => $editedImage,
                 'credits_used' => $creditsRequired,
                 'remaining_credits' => $user->fresh()->credit_points
             ]);
@@ -418,10 +544,186 @@ class ImageController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to enhance image',
+                'message' => 'Failed to edit image',
                 'error' => $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * Call Google Imagen Upscale API
+     */
+    private function callImagenUpscaleAPI(
+        string $imageData,
+        string $upscaleFactor,
+        string $model,
+        bool $addWatermark = true,
+        string $outputMimeType = 'image/png',
+        int $compressionQuality = 75
+    )
+    {
+        $projectId = config('services.google_cloud.project_id');
+        $region = config('services.google_cloud.region', 'us-central1');
+        
+        if (!$projectId) {
+            throw new \Exception('Google Cloud project ID not configured. Please set GOOGLE_CLOUD_PROJECT_ID in your .env file');
+        }
+
+        // Get access token (you'll need to implement OAuth2 for Vertex AI)
+        $accessToken = $this->getVertexAIAccessToken();
+        
+        $client = new Client();
+        // Use imagegeneration endpoint for Imagen upscaling (not the model name from settings)
+        // The model parameter is ignored for upscaling - it uses the imagegeneration endpoint
+        $url = "https://{$region}-aiplatform.googleapis.com/v1/projects/{$projectId}/locations/{$region}/publishers/google/models/imagegeneration@006:predict";
+        
+        $requestBody = [
+            'instances' => [
+                [
+                    'image' => [
+                        'bytesBase64Encoded' => $imageData
+                    ]
+                ]
+            ],
+            'parameters' => [
+                'sampleCount' => 1,
+                'mode' => 'upscale',
+                'upscaleConfig' => [
+                    'upscaleFactor' => $upscaleFactor
+                ]
+            ]
+        ];
+        
+        // Add watermark only if requested
+        if ($addWatermark) {
+            $requestBody['parameters']['addWatermark'] = true;
+        }
+        
+        // Add optional output options
+        if ($outputMimeType === 'image/jpeg') {
+            $requestBody['parameters']['outputOptions'] = [
+                'mimeType' => $outputMimeType,
+                'compressionQuality' => $compressionQuality
+            ];
+        } elseif ($outputMimeType === 'image/png') {
+            $requestBody['parameters']['outputOptions'] = [
+                'mimeType' => $outputMimeType
+            ];
+        }
+        
+        try {
+            $response = $client->post($url, [
+                'json' => $requestBody,
+                'headers' => [
+                    'Authorization' => 'Bearer ' . $accessToken,
+                    'Content-Type' => 'application/json'
+                ],
+                'expect' => false, // Disable Expect: 100-continue header completely
+                'http_errors' => true,
+                'timeout' => 120 // Increase timeout for large image processing
+            ]);
+        } catch (\GuzzleHttp\Exception\ClientException $e) {
+            \Log::error('Imagen API Error: ' . $e->getMessage());
+            \Log::error('Response: ' . $e->getResponse()->getBody()->getContents());
+            throw new \Exception('Imagen API request failed: ' . $e->getMessage());
+        }
+
+        $result = json_decode($response->getBody(), true);
+        
+        // Extract upscaled image from response
+        if (isset($result['predictions'][0]['bytesBase64Encoded'])) {
+            $upscaledImageData = $result['predictions'][0]['bytesBase64Encoded'];
+            $responseMimeType = $result['predictions'][0]['mimeType'] ?? $outputMimeType;
+            
+            // Save image to assets folder and return URL
+            return $this->saveImageToAssets($upscaledImageData, $responseMimeType);
+        }
+
+        throw new \Exception('No image returned from Imagen API. Please check your configuration');
+    }
+
+    /**
+     * Get Vertex AI access token using service account key file
+     */
+    private function getVertexAIAccessToken(): string
+    {
+        $keyPath = base_path('vertex_key.json');
+        
+        if (!file_exists($keyPath)) {
+            throw new \Exception('Service account key file not found: vertex_key.json. Please place your Google Cloud service account key file in the project root.');
+        }
+        
+        try {
+            // Read the service account key file
+            $keyData = json_decode(file_get_contents($keyPath), true);
+            
+            if (!isset($keyData['private_key']) || !isset($keyData['client_email'])) {
+                throw new \Exception('Invalid service account key file format');
+            }
+            
+            // Create JWT for OAuth2
+            $now = time();
+            $expiry = $now + 3600; // 1 hour
+            
+            $header = [
+                'alg' => 'RS256',
+                'typ' => 'JWT'
+            ];
+            
+            $claimSet = [
+                'iss' => $keyData['client_email'],
+                'scope' => 'https://www.googleapis.com/auth/cloud-platform',
+                'aud' => 'https://oauth2.googleapis.com/token',
+                'exp' => $expiry,
+                'iat' => $now
+            ];
+            
+            // Encode header and claim set
+            $base64UrlHeader = $this->base64UrlEncode(json_encode($header));
+            $base64UrlClaimSet = $this->base64UrlEncode(json_encode($claimSet));
+            
+            // Create signature
+            $signatureInput = $base64UrlHeader . '.' . $base64UrlClaimSet;
+            $privateKey = openssl_pkey_get_private($keyData['private_key']);
+            
+            if (!$privateKey) {
+                throw new \Exception('Failed to parse private key from service account file');
+            }
+            
+            openssl_sign($signatureInput, $signature, $privateKey, OPENSSL_ALGO_SHA256);
+            openssl_free_key($privateKey);
+            
+            $base64UrlSignature = $this->base64UrlEncode($signature);
+            $jwt = $signatureInput . '.' . $base64UrlSignature;
+            
+            // Exchange JWT for access token
+            $client = new Client();
+            $response = $client->post('https://oauth2.googleapis.com/token', [
+                'form_params' => [
+                    'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+                    'assertion' => $jwt
+                ]
+            ]);
+            
+            $result = json_decode($response->getBody(), true);
+            
+            if (!isset($result['access_token'])) {
+                throw new \Exception('Failed to obtain access token from Google OAuth2');
+            }
+            
+            return $result['access_token'];
+            
+        } catch (\Exception $e) {
+            throw new \Exception('Failed to get Vertex AI access token: ' . $e->getMessage());
+        }
+    }
+    
+    /**
+     * Base64 URL encode (JWT compatible)
+     */
+    private function base64UrlEncode($data): string
+    {
+        return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
     }
 
     /**

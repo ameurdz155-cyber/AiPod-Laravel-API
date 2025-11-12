@@ -35,7 +35,8 @@ Route::prefix('v1')->group(function () {
         // Image generation routes
         Route::prefix('images')->group(function () {
             Route::post('/generate', [ImageController::class, 'generate']);
-            Route::post('/upscale', [ImageController::class, 'upscale']);
+            Route::post('/edit', [ImageController::class, 'edit']); // Gemini image editing
+            Route::post('/upscale', [ImageController::class, 'upscale']); // Imagen upscaling
             Route::get('/settings', [ImageController::class, 'settings']);
         });
     });

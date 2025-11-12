@@ -5,6 +5,8 @@
 .env.production
 .phpactor.json
 .phpunit.result.cache
+vertex_key.json
+google-cloud-key.json
 /.fleet
 /.idea
 /.nova

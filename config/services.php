@@ -41,4 +41,10 @@ return [
         // Fallback default is 'gemini-2.5-flash-image' in Setting::getImageModel()
     ],
 
+    'google_cloud' => [
+        'project_id' => env('GOOGLE_CLOUD_PROJECT_ID'),
+        'region' => env('GOOGLE_CLOUD_REGION', 'us-central1'),
+        // Service account key file: vertex_key.json in project root
+    ],
+
 ];
