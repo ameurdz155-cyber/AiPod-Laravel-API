@@ -12,6 +12,29 @@ class AuthController extends Controller
 {
     /**
      * Register a new user
+     *
+     * @OA\Post(
+     *     path="/api/v1/register",
+     *     summary="Register a new user",
+     *     tags={"Auth","v1"},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"name","email","password"},
+     *             @OA\Property(property="name", type="string", example="John Doe"),
+     *             @OA\Property(property="email", type="string", format="email", example="john@example.com"),
+     *             @OA\Property(property="password", type="string", format="password", example="secret123")
+     *         )
+     *     ),
+    *     @OA\Response(
+    *         response=201,
+    *         description="User registered successfully",
+    *         @OA\JsonContent(
+    *             @OA\Property(property="user", ref="#/components/schemas/User"),
+    *             @OA\Property(property="token", type="string")
+    *         )
+    *     )
+     * )
      */
     public function register(Request $request)
     {
@@ -39,6 +62,29 @@ class AuthController extends Controller
 
     /**
      * Login a user
+     *
+     * @OA\Post(
+     *     path="/api/v1/login",
+     *     summary="Login a user",
+     *     tags={"Auth","v1"},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"email","password"},
+     *             @OA\Property(property="email", type="string", format="email", example="john@example.com"),
+     *             @OA\Property(property="password", type="string", format="password", example="secret123")
+     *         )
+     *     ),
+    *     @OA\Response(
+    *         response=200,
+    *         description="Login successful",
+    *         @OA\JsonContent(
+    *             @OA\Property(property="user", ref="#/components/schemas/User"),
+    *             @OA\Property(property="token", type="string")
+    *         )
+    *     ),
+     *     @OA\Response(response=401, description="Invalid credentials")
+     * )
      */
     public function login(Request $request)
     {
@@ -65,6 +111,28 @@ class AuthController extends Controller
 
     /**
      * Logout a user
+     *
+     * @OA\Post(
+     *     path="/api/v1/logout",
+     *     summary="Logout current user",
+     *     description="Revokes the current access token. Requires Bearer token authentication.",
+     *     tags={"Auth","v1"},
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="Logged out successfully",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="message", type="string", example="Logged out successfully")
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=401,
+     *         description="Unauthenticated - Bearer token required",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="message", type="string", example="Unauthenticated.")
+     *         )
+     *     )
+     * )
      */
     public function logout(Request $request)
     {
@@ -72,6 +140,38 @@ class AuthController extends Controller
         
         return response()->json([
             'message' => 'Logged out successfully'
+        ]);
+    }
+
+    /**
+     * Get authenticated user
+     *
+     * @OA\Get(
+     *     path="/api/v1/me",
+     *     summary="Get authenticated user information",
+     *     description="Returns the currently authenticated user's information. Requires Bearer token authentication.",
+     *     tags={"Auth","v1"},
+     *     security={{"sanctum":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="User information",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="user", ref="#/components/schemas/User")
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=401,
+     *         description="Unauthenticated - Bearer token required",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="message", type="string", example="Unauthenticated.")
+     *         )
+     *     )
+     * )
+     */
+    public function me(Request $request)
+    {
+        return response()->json([
+            'user' => $request->user()
         ]);
     }
 }
