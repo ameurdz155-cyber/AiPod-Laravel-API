@@ -445,35 +445,84 @@
                     "v1"
                 ],
                 "summary": "Generate an image from text prompt",
-                "description": "Generate an image using the configured image generation model. Requires Bearer token authentication. Deducts credits from user balance.",
+                "description": "Generate images using Google Gemini 2.5 Flash Image. Supports text-to-image generation with optional reference images. Requires Bearer token authentication.",
                 "operationId": "9514a3b24f54284519d7b34928ddee9d",
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application/json": {
+                        "multipart/form-data": {
                             "schema": {
                                 "required": [
                                     "prompt"
                                 ],
                                 "properties": {
                                     "prompt": {
+                                        "description": "Text description of the image to generate",
                                         "type": "string",
-                                        "example": "A beautiful sunset over mountains"
+                                        "example": "A beautiful sunset over mountains with vibrant colors"
                                     },
-                                    "width": {
-                                        "description": "Image width (optional)",
-                                        "type": "integer",
-                                        "example": 1024
+                                    "aspect_ratio": {
+                                        "description": "Image aspect ratio: 1:1, 3:2, 2:3, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9",
+                                        "type": "string",
+                                        "enum": [
+                                            "1:1",
+                                            "3:2",
+                                            "2:3",
+                                            "3:4",
+                                            "4:3",
+                                            "4:5",
+                                            "5:4",
+                                            "9:16",
+                                            "16:9",
+                                            "21:9"
+                                        ],
+                                        "example": "16:9"
                                     },
-                                    "height": {
-                                        "description": "Image height (optional)",
+                                    "num_images": {
+                                        "description": "Number of images to generate (1-10, default: 1)",
                                         "type": "integer",
-                                        "example": 1024
+                                        "example": 2
                                     },
-                                    "samples": {
-                                        "description": "Number of images to generate (optional, default: 1)",
-                                        "type": "integer",
+                                    "reference_images": {
+                                        "description": "Optional reference images (up to 3 images, max 7MB each)",
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "format": "binary"
+                                        }
+                                    },
+                                    "temperature": {
+                                        "description": "Controls randomness (0.0-2.0, default: 1.0). Lower = more deterministic",
+                                        "type": "number",
+                                        "format": "float",
                                         "example": 1
+                                    },
+                                    "top_p": {
+                                        "description": "Nucleus sampling (0.0-1.0, default: 0.95)",
+                                        "type": "number",
+                                        "format": "float",
+                                        "example": 0.95
+                                    },
+                                    "max_output_tokens": {
+                                        "description": "Maximum tokens in response",
+                                        "type": "integer",
+                                        "example": 8192
+                                    },
+                                    "seed": {
+                                        "description": "Random seed for deterministic output",
+                                        "type": "integer",
+                                        "example": 12345
+                                    },
+                                    "safety_block_threshold": {
+                                        "description": "Safety filter threshold",
+                                        "type": "string",
+                                        "enum": [
+                                            "BLOCK_NONE",
+                                            "BLOCK_LOW_AND_ABOVE",
+                                            "BLOCK_MEDIUM_AND_ABOVE",
+                                            "BLOCK_ONLY_HIGH"
+                                        ],
+                                        "example": "BLOCK_MEDIUM_AND_ABOVE"
                                     }
                                 },
                                 "type": "object"
@@ -497,21 +546,22 @@
                                             "example": "gemini-2.5-flash-image"
                                         },
                                         "images": {
-                                            "description": "Array of base64 encoded images or URLs",
+                                            "description": "Array of image URLs",
                                             "type": "array",
                                             "items": {
-                                                "type": "string"
+                                                "type": "string",
+                                                "example": "http://127.0.0.1:8000/assets/images/img_20251112143025_a8f3k2x9.png"
                                             }
                                         },
                                         "credits_used": {
                                             "type": "number",
                                             "format": "float",
-                                            "example": 10
+                                            "example": 20
                                         },
                                         "remaining_credits": {
                                             "type": "number",
                                             "format": "float",
-                                            "example": 90
+                                            "example": 80
                                         }
                                     },
                                     "type": "object"
@@ -553,27 +603,77 @@
                     "Image Generation",
                     "v1"
                 ],
-                "summary": "Upscale an image",
-                "description": "Upscale an image using the configured upscale model. Requires Bearer token authentication. Deducts credits from user balance.",
+                "summary": "Edit or upscale an image",
+                "description": "Edit, enhance, or upscale an image using Google Gemini 2.5 Flash Image. Upload an image file and provide instructions. Requires Bearer token authentication.",
                 "operationId": "da8c7930e18c3419d077c5a23df19dec",
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application/json": {
+                        "multipart/form-data": {
                             "schema": {
                                 "required": [
-                                    "image"
+                                    "image",
+                                    "prompt"
                                 ],
                                 "properties": {
                                     "image": {
-                                        "description": "Base64 encoded image or image URL",
+                                        "description": "Image file to edit/upscale (max 7MB, formats: jpg, png, webp)",
                                         "type": "string",
-                                        "example": "base64_encoded_image_data"
+                                        "format": "binary"
                                     },
-                                    "scale": {
-                                        "description": "Upscale factor (2x, 4x, etc.)",
+                                    "prompt": {
+                                        "description": "Instructions for image editing",
+                                        "type": "string",
+                                        "example": "Enhance quality, add vibrant colors, and improve details"
+                                    },
+                                    "aspect_ratio": {
+                                        "description": "Output aspect ratio",
+                                        "type": "string",
+                                        "enum": [
+                                            "1:1",
+                                            "3:2",
+                                            "2:3",
+                                            "3:4",
+                                            "4:3",
+                                            "4:5",
+                                            "5:4",
+                                            "9:16",
+                                            "16:9",
+                                            "21:9"
+                                        ],
+                                        "example": "16:9"
+                                    },
+                                    "temperature": {
+                                        "description": "Controls creativity (0.0-2.0)",
+                                        "type": "number",
+                                        "format": "float",
+                                        "example": 1
+                                    },
+                                    "top_p": {
+                                        "description": "Nucleus sampling (0.0-1.0)",
+                                        "type": "number",
+                                        "format": "float",
+                                        "example": 0.95
+                                    },
+                                    "max_output_tokens": {
+                                        "description": "Maximum tokens in response",
                                         "type": "integer",
-                                        "example": 2
+                                        "example": 8192
+                                    },
+                                    "seed": {
+                                        "description": "Random seed for consistent results",
+                                        "type": "integer",
+                                        "example": 12345
+                                    },
+                                    "safety_block_threshold": {
+                                        "type": "string",
+                                        "enum": [
+                                            "BLOCK_NONE",
+                                            "BLOCK_LOW_AND_ABOVE",
+                                            "BLOCK_MEDIUM_AND_ABOVE",
+                                            "BLOCK_ONLY_HIGH"
+                                        ],
+                                        "example": "BLOCK_MEDIUM_AND_ABOVE"
                                     }
                                 },
                                 "type": "object"
@@ -583,7 +683,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Image upscaled successfully",
+                        "description": "Image edited successfully",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -594,11 +694,12 @@
                                         },
                                         "model": {
                                             "type": "string",
-                                            "example": "imagen-03-002"
+                                            "example": "gemini-2.5-flash-image"
                                         },
                                         "image": {
-                                            "description": "Base64 encoded upscaled image",
-                                            "type": "string"
+                                            "description": "Enhanced image URL",
+                                            "type": "string",
+                                            "example": "http://127.0.0.1:8000/assets/images/img_20251112143530_f9k2h4x7.png"
                                         },
                                         "credits_used": {
                                             "type": "number",
