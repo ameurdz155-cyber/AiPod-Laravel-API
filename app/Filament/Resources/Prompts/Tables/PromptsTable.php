@@ -20,8 +20,10 @@ class PromptsTable
             ->columns([
                 ImageColumn::make('image')
                     ->label('Preview')
-                    ->square()
-                    ->size(60),
+                    ->disk('public')
+                    ->width(160)
+                    ->height(90)
+                    ->defaultImageUrl(url('/images/no-image.png')),
 
                 TextColumn::make('title')
                     ->searchable()

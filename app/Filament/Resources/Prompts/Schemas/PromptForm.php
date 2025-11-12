@@ -56,8 +56,8 @@ class PromptForm
                             ->imageCropAspectRatio('16:9')
                             ->imageResizeTargetWidth('1920')
                             ->imageResizeTargetHeight('1080')
-                            ->maxSize(2048)
-                            ->helperText('Upload a 16:9 ratio image. It will be automatically resized to 1920x1080px.')
+                            ->maxSize(5120)
+                            ->helperText('Upload a 16:9 ratio image. It will be automatically resized to 1920x1080px. Max size: 5MB')
                             ->columnSpanFull(),
 
                         Toggle::make('is_active')

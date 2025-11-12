@@ -19,6 +19,8 @@ class Settings extends Page implements HasForms
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
 
+    protected static ?int $navigationSort = 999;
+
     public ?array $data = [];
 
     public function getView(): string

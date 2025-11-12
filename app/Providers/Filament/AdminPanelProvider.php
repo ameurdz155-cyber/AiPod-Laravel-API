@@ -44,7 +44,16 @@ class AdminPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([
                 AccountWidget::class,
-                FilamentInfoWidget::class,
+            ])
+            ->userMenuItems([
+                'documentation' => \Filament\Navigation\MenuItem::make()
+                    ->label('Documentation')
+                    ->url('https://filamentphp.com/docs', shouldOpenInNewTab: true)
+                    ->icon('heroicon-o-document-text'),
+                'github' => \Filament\Navigation\MenuItem::make()
+                    ->label('GitHub')
+                    ->url('https://github.com', shouldOpenInNewTab: true)
+                    ->icon('heroicon-o-code-bracket'),
             ])
             ->middleware([
                 EncryptCookies::class,
