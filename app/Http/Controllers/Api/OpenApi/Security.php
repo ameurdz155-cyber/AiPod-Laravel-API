@@ -20,6 +20,26 @@ namespace App\Http\Controllers\Api\OpenApi;
  *   scheme="bearer",
  *   bearerFormat="Bearer"
  * )
+ *
+ * @OA\Tag(
+ *     name="AI Image Generation",
+ *     description="AI-powered image generation, editing, and upscaling endpoints using Google Gemini and Imagen models"
+ * )
+ *
+ * @OA\Tag(
+ *     name="Authentication",
+ *     description="User authentication and registration endpoints"
+ * )
+ *
+ * @OA\Tag(
+ *     name="Credits",
+ *     description="Credit management and balance endpoints"
+ * )
+ *
+ * @OA\Tag(
+ *     name="Users",
+ *     description="User management endpoints"
+ * )
  */
 class Security
 {

@@ -36,6 +36,7 @@ Route::prefix('v1')->group(function () {
         Route::prefix('images')->group(function () {
             Route::post('/generate', [ImageController::class, 'generate']);
             Route::post('/edit', [ImageController::class, 'edit']); // Gemini image editing
+            Route::post('/edit-mask', [ImageController::class, 'editWithMask']); // Imagen mask-based editing
             Route::post('/upscale', [ImageController::class, 'upscale']); // Imagen upscaling
             Route::get('/settings', [ImageController::class, 'settings']);
         });

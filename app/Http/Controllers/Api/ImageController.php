@@ -18,7 +18,7 @@ class ImageController extends Controller
      *     path="/api/v1/images/generate",
      *     summary="Generate an image from text prompt",
      *     description="Generate images using Google Gemini 2.5 Flash Image. Supports text-to-image generation with optional reference images. Requires Bearer token authentication.",
-     *     tags={"Image Generation","v1"},
+     *     tags={"AI Image Generation"},
      *     security={{"sanctum":{}}},
      *     @OA\RequestBody(
      *         required=true,
@@ -327,7 +327,7 @@ class ImageController extends Controller
      *     path="/api/v1/images/upscale",
      *     summary="Upscale an image using Imagen",
      *     description="Upscale an image to higher resolution using Google Imagen. Supports 2x, 3x, or 4x upscaling. Requires Bearer token authentication.",
-     *     tags={"Image Generation","v1"},
+     *     tags={"AI Image Generation"},
      *     security={{"sanctum":{}}},
      *     @OA\RequestBody(
      *         required=true,
@@ -439,7 +439,7 @@ class ImageController extends Controller
      *     path="/api/v1/images/edit",
      *     summary="Edit an image using Gemini AI",
      *     description="Edit, enhance, or transform an image using Google Gemini 2.5 Flash Image with AI instructions. Requires Bearer token authentication.",
-     *     tags={"Image Generation","v1"},
+     *     tags={"AI Image Generation"},
      *     security={{"sanctum":{}}},
      *     @OA\RequestBody(
      *         required=true,
@@ -545,6 +545,116 @@ class ImageController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to edit image',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Edit image with mask using Imagen
+     *
+     * @OA\Post(
+     *     path="/api/v1/images/edit-mask",
+     *     summary="Edit image content using a mask with Imagen",
+     *     description="Edit specific areas of an image using a mask. The mask defines which parts of the image to modify according to the prompt. White areas in the mask indicate regions to edit, black areas remain unchanged. Requires Bearer token authentication.",
+     *     tags={"AI Image Generation"},
+     *     security={{"sanctum":{}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\MediaType(
+     *             mediaType="multipart/form-data",
+     *             @OA\Schema(
+     *                 required={"base_image", "mask_image", "prompt"},
+     *                 @OA\Property(property="base_image", type="string", format="binary", description="Original image to edit (max 7MB, formats: jpg, png, webp)"),
+     *                 @OA\Property(property="mask_image", type="string", format="binary", description="Mask image defining edit area - white=edit, black=keep (max 7MB, formats: jpg, png, webp)"),
+     *                 @OA\Property(property="prompt", type="string", example="Replace with a beautiful sunset sky", description="Description of what to place in the masked area"),
+     *                 @OA\Property(property="seed", type="integer", example=1, description="Random seed for consistent results (optional)"),
+     *                 @OA\Property(property="guidance_scale", type="integer", example=21, description="Prompt strength: 0-9 (low), 10-20 (medium), 21+ (high). Default: 21"),
+     *                 @OA\Property(property="number_of_images", type="integer", example=1, description="Number of variations to generate (1-8, default: 1)")
+     *             )
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Image edited successfully with mask",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="model", type="string", example="imagegeneration@002"),
+     *             @OA\Property(property="images", type="array", @OA\Items(type="string", example="http://127.0.0.1:8000/assets/images/img_20251113143530_f9k2h4x7.png"), description="Array of edited image URLs"),
+     *             @OA\Property(property="credits_used", type="number", format="float", example=8),
+     *             @OA\Property(property="remaining_credits", type="number", format="float", example=92)
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=400,
+     *         description="Bad request or insufficient credits",
+     *         @OA\JsonContent(ref="#/components/schemas/Error")
+     *     ),
+     *     @OA\Response(
+     *         response=401,
+     *         description="Unauthenticated - Bearer token required",
+     *         @OA\JsonContent(ref="#/components/schemas/Error")
+     *     )
+     * )
+     */
+    public function editWithMask(Request $request)
+    {
+        $request->validate([
+            'base_image' => 'required|image|mimes:jpeg,png,jpg,webp|max:7168',
+            'mask_image' => 'required|image|mimes:jpeg,png,jpg,webp|max:7168',
+            'prompt' => 'required|string|max:2000',
+            'seed' => 'nullable|integer',
+            'guidance_scale' => 'nullable|integer|min:0|max:100',
+            'number_of_images' => 'nullable|integer|min:1|max:8',
+        ]);
+
+        $user = $request->user();
+        $numberOfImages = $request->input('number_of_images', 1);
+        $creditsRequired = 8 * $numberOfImages; // 8 credits per masked edit
+
+        // Check if user has enough credits
+        if ($user->credit_points < $creditsRequired) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Insufficient credits',
+                'required' => $creditsRequired,
+                'available' => $user->credit_points
+            ], 400);
+        }
+
+        try {
+            // Process uploaded images
+            $baseImage = $request->file('base_image');
+            $maskImage = $request->file('mask_image');
+            
+            $baseImageData = base64_encode(file_get_contents($baseImage->getRealPath()));
+            $maskImageData = base64_encode(file_get_contents($maskImage->getRealPath()));
+            
+            // Call Imagen Mask Edit API
+            $editedImages = $this->callImagenMaskEditAPI(
+                baseImageData: $baseImageData,
+                maskImageData: $maskImageData,
+                prompt: $request->input('prompt'),
+                seed: $request->input('seed'),
+                guidanceScale: $request->input('guidance_scale', 21),
+                numberOfImages: $numberOfImages
+            );
+
+            // Deduct credits only after successful editing
+            $user->deductCredits($creditsRequired);
+
+            return response()->json([
+                'success' => true,
+                'model' => 'imagegeneration@002',
+                'images' => $editedImages,
+                'credits_used' => $creditsRequired,
+                'remaining_credits' => $user->fresh()->credit_points
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to edit image with mask',
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -727,6 +837,101 @@ class ImageController extends Controller
     }
 
     /**
+     * Call Imagen Mask-Based Edit API
+     */
+    private function callImagenMaskEditAPI(
+        string $baseImageData,
+        string $maskImageData,
+        string $prompt,
+        ?int $seed = null,
+        int $guidanceScale = 21,
+        int $numberOfImages = 1
+    ): array
+    {
+        $projectId = config('services.google_cloud.project_id');
+        $region = config('services.google_cloud.region', 'us-central1');
+        
+        if (!$projectId) {
+            throw new \Exception('Google Cloud project ID not configured. Please set GOOGLE_CLOUD_PROJECT_ID in your .env file');
+        }
+
+        // Get access token
+        $accessToken = $this->getVertexAIAccessToken();
+        
+        $client = new Client();
+        // Use imagegeneration@002 for mask-based editing
+        $url = "https://{$region}-aiplatform.googleapis.com/v1/projects/{$projectId}/locations/{$region}/publishers/google/models/imagegeneration@002:predict";
+        
+        $requestBody = [
+            'instances' => [
+                [
+                    'prompt' => $prompt,
+                    'image' => [
+                        'bytesBase64Encoded' => $baseImageData
+                    ],
+                    'mask' => [
+                        'image' => [
+                            'bytesBase64Encoded' => $maskImageData
+                        ]
+                    ]
+                ]
+            ],
+            'parameters' => [
+                'sampleCount' => $numberOfImages
+            ]
+        ];
+        
+        // Add optional parameters
+        if ($seed !== null) {
+            $requestBody['parameters']['seed'] = $seed;
+        }
+        
+        if ($guidanceScale !== null) {
+            $requestBody['parameters']['guidanceScale'] = $guidanceScale;
+        }
+        
+        try {
+            $response = $client->post($url, [
+                'json' => $requestBody,
+                'headers' => [
+                    'Authorization' => 'Bearer ' . $accessToken,
+                    'Content-Type' => 'application/json'
+                ],
+                'expect' => false,
+                'http_errors' => true,
+                'timeout' => 120
+            ]);
+        } catch (\GuzzleHttp\Exception\ClientException $e) {
+            \Log::error('Imagen Mask Edit API Error: ' . $e->getMessage());
+            \Log::error('Response: ' . $e->getResponse()->getBody()->getContents());
+            throw new \Exception('Imagen Mask Edit API request failed: ' . $e->getMessage());
+        }
+
+        $result = json_decode($response->getBody(), true);
+        
+        // Extract edited images from response
+        $imageUrls = [];
+        if (isset($result['predictions'])) {
+            foreach ($result['predictions'] as $prediction) {
+                if (isset($prediction['bytesBase64Encoded'])) {
+                    $imageData = $prediction['bytesBase64Encoded'];
+                    $mimeType = $prediction['mimeType'] ?? 'image/png';
+                    
+                    // Save image to assets folder and get URL
+                    $imageUrl = $this->saveImageToAssets($imageData, $mimeType);
+                    $imageUrls[] = $imageUrl;
+                }
+            }
+        }
+
+        if (empty($imageUrls)) {
+            throw new \Exception('No images returned from Imagen Mask Edit API. Please check your configuration');
+        }
+
+        return $imageUrls;
+    }
+
+    /**
      * Call Google Gemini Image Editing API with full parameter support and save to assets folder
      */
     private function callGeminiImageEditAPI(
@@ -844,7 +1049,7 @@ class ImageController extends Controller
      *     path="/api/v1/images/settings",
      *     summary="Get image generation settings",
      *     description="Get the current image generation model and upscale model. Requires Bearer token authentication.",
-     *     tags={"Image Generation","v1"},
+     *     tags={"AI Image Generation"},
      *     security={{"sanctum":{}}},
      *     @OA\Response(
      *         response=200,

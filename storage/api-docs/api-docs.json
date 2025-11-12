@@ -441,8 +441,7 @@
         "/api/v1/images/generate": {
             "post": {
                 "tags": [
-                    "Image Generation",
-                    "v1"
+                    "AI Image Generation"
                 ],
                 "summary": "Generate an image from text prompt",
                 "description": "Generate images using Google Gemini 2.5 Flash Image. Supports text-to-image generation with optional reference images. Requires Bearer token authentication.",
@@ -600,8 +599,7 @@
         "/api/v1/images/upscale": {
             "post": {
                 "tags": [
-                    "Image Generation",
-                    "v1"
+                    "AI Image Generation"
                 ],
                 "summary": "Upscale an image using Imagen",
                 "description": "Upscale an image to higher resolution using Google Imagen. Supports 2x, 3x, or 4x upscaling. Requires Bearer token authentication.",
@@ -727,8 +725,7 @@
         "/api/v1/images/edit": {
             "post": {
                 "tags": [
-                    "Image Generation",
-                    "v1"
+                    "AI Image Generation"
                 ],
                 "summary": "Edit an image using Gemini AI",
                 "description": "Edit, enhance, or transform an image using Google Gemini 2.5 Flash Image with AI instructions. Requires Bearer token authentication.",
@@ -872,11 +869,132 @@
                 ]
             }
         },
+        "/api/v1/images/edit-mask": {
+            "post": {
+                "tags": [
+                    "AI Image Generation"
+                ],
+                "summary": "Edit image content using a mask with Imagen",
+                "description": "Edit specific areas of an image using a mask. The mask defines which parts of the image to modify according to the prompt. White areas in the mask indicate regions to edit, black areas remain unchanged. Requires Bearer token authentication.",
+                "operationId": "a31ee91a465a1223688fe2127166f249",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "base_image",
+                                    "mask_image",
+                                    "prompt"
+                                ],
+                                "properties": {
+                                    "base_image": {
+                                        "description": "Original image to edit (max 7MB, formats: jpg, png, webp)",
+                                        "type": "string",
+                                        "format": "binary"
+                                    },
+                                    "mask_image": {
+                                        "description": "Mask image defining edit area - white=edit, black=keep (max 7MB, formats: jpg, png, webp)",
+                                        "type": "string",
+                                        "format": "binary"
+                                    },
+                                    "prompt": {
+                                        "description": "Description of what to place in the masked area",
+                                        "type": "string",
+                                        "example": "Replace with a beautiful sunset sky"
+                                    },
+                                    "seed": {
+                                        "description": "Random seed for consistent results (optional)",
+                                        "type": "integer",
+                                        "example": 1
+                                    },
+                                    "guidance_scale": {
+                                        "description": "Prompt strength: 0-9 (low), 10-20 (medium), 21+ (high). Default: 21",
+                                        "type": "integer",
+                                        "example": 21
+                                    },
+                                    "number_of_images": {
+                                        "description": "Number of variations to generate (1-8, default: 1)",
+                                        "type": "integer",
+                                        "example": 1
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Image edited successfully with mask",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "model": {
+                                            "type": "string",
+                                            "example": "imagegeneration@002"
+                                        },
+                                        "images": {
+                                            "description": "Array of edited image URLs",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string",
+                                                "example": "http://127.0.0.1:8000/assets/images/img_20251113143530_f9k2h4x7.png"
+                                            }
+                                        },
+                                        "credits_used": {
+                                            "type": "number",
+                                            "format": "float",
+                                            "example": 8
+                                        },
+                                        "remaining_credits": {
+                                            "type": "number",
+                                            "format": "float",
+                                            "example": 92
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request or insufficient credits",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthenticated - Bearer token required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/api/v1/images/settings": {
             "get": {
                 "tags": [
-                    "Image Generation",
-                    "v1"
+                    "AI Image Generation"
                 ],
                 "summary": "Get image generation settings",
                 "description": "Get the current image generation model and upscale model. Requires Bearer token authentication.",
@@ -1041,24 +1159,24 @@
     },
     "tags": [
         {
+            "name": "AI Image Generation",
+            "description": "AI-powered image generation, editing, and upscaling endpoints using Google Gemini and Imagen models"
+        },
+        {
+            "name": "Credits",
+            "description": "Credit management and balance endpoints"
+        },
+        {
+            "name": "Users",
+            "description": "User management endpoints"
+        },
+        {
             "name": "Auth",
             "description": "Auth"
         },
         {
             "name": "v1",
             "description": "v1"
-        },
-        {
-            "name": "Credits",
-            "description": "Credits"
-        },
-        {
-            "name": "Image Generation",
-            "description": "Image Generation"
-        },
-        {
-            "name": "Users",
-            "description": "Users"
         }
     ]
 }
