@@ -1046,6 +1046,270 @@
                 ]
             }
         },
+        "/api/v1/images/logs": {
+            "get": {
+                "tags": [
+                    "AI Image Generation"
+                ],
+                "summary": "Get image generation logs",
+                "description": "Get the authenticated user's image generation history with pagination. Requires Bearer token authentication.",
+                "operationId": "f9ee3d91b8b2d08f11b9241e715b4096",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Page number for pagination",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "example": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "description": "Number of items per page (max 100)",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "example": 15
+                        }
+                    },
+                    {
+                        "name": "endpoint",
+                        "in": "query",
+                        "description": "Filter by endpoint type",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "generate",
+                                "edit",
+                                "edit-mask",
+                                "upscale"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Filter by status",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "success",
+                                "failed"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Logs retrieved successfully",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer",
+                                                        "example": 1
+                                                    },
+                                                    "endpoint": {
+                                                        "type": "string",
+                                                        "example": "generate"
+                                                    },
+                                                    "model": {
+                                                        "type": "string",
+                                                        "example": "gemini-2.5-flash-image"
+                                                    },
+                                                    "prompt": {
+                                                        "type": "string",
+                                                        "example": "A beautiful sunset"
+                                                    },
+                                                    "status": {
+                                                        "type": "string",
+                                                        "example": "success"
+                                                    },
+                                                    "credits_used": {
+                                                        "type": "integer",
+                                                        "example": 10
+                                                    },
+                                                    "created_at": {
+                                                        "type": "string",
+                                                        "example": "2025-11-13T01:30:00.000000Z"
+                                                    }
+                                                },
+                                                "type": "object"
+                                            }
+                                        },
+                                        "pagination": {
+                                            "properties": {
+                                                "total": {
+                                                    "type": "integer",
+                                                    "example": 100
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "example": 15
+                                                },
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "example": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "example": 7
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthenticated - Bearer token required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/images/logs/{id}": {
+            "get": {
+                "tags": [
+                    "AI Image Generation"
+                ],
+                "summary": "Get image generation log details",
+                "description": "Get detailed information about a specific image generation log. Requires Bearer token authentication.",
+                "operationId": "cb0fde09cc02a46611cc295f39a6f903",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "Log ID",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Log details retrieved successfully",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "example": true
+                                        },
+                                        "data": {
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer",
+                                                    "example": 1
+                                                },
+                                                "endpoint": {
+                                                    "type": "string",
+                                                    "example": "generate"
+                                                },
+                                                "model": {
+                                                    "type": "string",
+                                                    "example": "gemini-2.5-flash-image"
+                                                },
+                                                "prompt": {
+                                                    "type": "string",
+                                                    "example": "A beautiful sunset over mountains"
+                                                },
+                                                "input_parameters": {
+                                                    "type": "object"
+                                                },
+                                                "output_images": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "credits_used": {
+                                                    "type": "integer",
+                                                    "example": 10
+                                                },
+                                                "status": {
+                                                    "type": "string",
+                                                    "example": "success"
+                                                },
+                                                "error_message": {
+                                                    "type": "string",
+                                                    "nullable": true
+                                                },
+                                                "response_time": {
+                                                    "type": "integer",
+                                                    "example": 15000
+                                                },
+                                                "created_at": {
+                                                    "type": "string",
+                                                    "example": "2025-11-13T01:30:00.000000Z"
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Log not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthenticated - Bearer token required",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/api/v1/users": {
             "get": {
                 "tags": [

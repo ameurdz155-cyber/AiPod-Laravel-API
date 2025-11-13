@@ -17,7 +17,7 @@ return [
                 /*
                  * Route for accessing parsed swagger annotations.
                  */
-                'docs' => 'api/docs',
+                'docs' => 'api/swagger',
 
                 /*
                  * Route for Oauth2 authentication callback.

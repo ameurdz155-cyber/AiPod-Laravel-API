@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Setting;
+use App\Models\ImageGenerationLog;
 use GuzzleHttp\Client;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -90,9 +91,22 @@ class ImageController extends Controller
             ], 400);
         }
 
+        $startTime = microtime(true);
         try {
             // Get the configured image generation model
             $model = Setting::getImageModel() ?? 'gemini-2.5-flash-image';
+            
+            // Collect input parameters for logging
+            $inputParams = [
+                'aspect_ratio' => $request->input('aspect_ratio', '1:1'),
+                'num_images' => $numImages,
+                'temperature' => $request->input('temperature'),
+                'top_p' => $request->input('top_p'),
+                'max_output_tokens' => $request->input('max_output_tokens'),
+                'seed' => $request->input('seed'),
+                'safety_block_threshold' => $request->input('safety_block_threshold'),
+                'has_reference_images' => $request->hasFile('reference_images'),
+            ];
             
             // Process reference images if provided
             $referenceImages = [];
@@ -111,6 +125,8 @@ class ImageController extends Controller
                         'message' => 'Maximum 3 reference images allowed'
                     ], 400);
                 }
+                
+                $inputParams['reference_images_count'] = count($uploadedFiles);
                 
                 foreach ($uploadedFiles as $image) {
                     $imageData = base64_encode(file_get_contents($image->getRealPath()));
@@ -139,6 +155,21 @@ class ImageController extends Controller
             // Deduct credits only after successful generation
             $user->deductCredits($totalCredits);
 
+            $responseTime = round((microtime(true) - $startTime) * 1000); // in milliseconds
+
+            // Log the successful generation
+            ImageGenerationLog::create([
+                'user_id' => $user->id,
+                'endpoint' => 'generate',
+                'model' => $model,
+                'prompt' => $request->input('prompt'),
+                'input_parameters' => $inputParams,
+                'output_images' => $images,
+                'credits_used' => $totalCredits,
+                'status' => 'success',
+                'response_time' => $responseTime,
+            ]);
+
             return response()->json([
                 'success' => true,
                 'model' => $model,
@@ -148,6 +179,22 @@ class ImageController extends Controller
             ]);
 
         } catch (\Exception $e) {
+            $responseTime = round((microtime(true) - $startTime) * 1000);
+
+            // Log the failed generation
+            ImageGenerationLog::create([
+                'user_id' => $user->id,
+                'endpoint' => 'generate',
+                'model' => $model ?? 'gemini-2.5-flash-image',
+                'prompt' => $request->input('prompt'),
+                'input_parameters' => $inputParams ?? [],
+                'output_images' => [],
+                'credits_used' => 0,
+                'status' => 'failed',
+                'error_message' => $e->getMessage(),
+                'response_time' => $responseTime,
+            ]);
+
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to generate images',
@@ -1075,6 +1122,169 @@ class ImageController extends Controller
             'upscale_model' => Setting::getUpscaleModel(),
             'credits_per_generation' => 10,
             'credits_per_upscale' => 5
+        ]);
+    }
+
+    /**
+     * Get user's image generation logs
+     *
+     * @OA\Get(
+     *     path="/api/v1/images/logs",
+     *     summary="Get image generation logs",
+     *     description="Get the authenticated user's image generation history with pagination. Requires Bearer token authentication.",
+     *     tags={"AI Image Generation"},
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="page",
+     *         in="query",
+     *         description="Page number for pagination",
+     *         required=false,
+     *         @OA\Schema(type="integer", example=1)
+     *     ),
+     *     @OA\Parameter(
+     *         name="per_page",
+     *         in="query",
+     *         description="Number of items per page (max 100)",
+     *         required=false,
+     *         @OA\Schema(type="integer", example=15)
+     *     ),
+     *     @OA\Parameter(
+     *         name="endpoint",
+     *         in="query",
+     *         description="Filter by endpoint type",
+     *         required=false,
+     *         @OA\Schema(type="string", enum={"generate", "edit", "edit-mask", "upscale"})
+     *     ),
+     *     @OA\Parameter(
+     *         name="status",
+     *         in="query",
+     *         description="Filter by status",
+     *         required=false,
+     *         @OA\Schema(type="string", enum={"success", "failed"})
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Logs retrieved successfully",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="data", type="array", @OA\Items(
+     *                 @OA\Property(property="id", type="integer", example=1),
+     *                 @OA\Property(property="endpoint", type="string", example="generate"),
+     *                 @OA\Property(property="model", type="string", example="gemini-2.5-flash-image"),
+     *                 @OA\Property(property="prompt", type="string", example="A beautiful sunset"),
+     *                 @OA\Property(property="status", type="string", example="success"),
+     *                 @OA\Property(property="credits_used", type="integer", example=10),
+     *                 @OA\Property(property="created_at", type="string", example="2025-11-13T01:30:00.000000Z")
+     *             )),
+     *             @OA\Property(property="pagination", type="object",
+     *                 @OA\Property(property="total", type="integer", example=100),
+     *                 @OA\Property(property="per_page", type="integer", example=15),
+     *                 @OA\Property(property="current_page", type="integer", example=1),
+     *                 @OA\Property(property="last_page", type="integer", example=7)
+     *             )
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=401,
+     *         description="Unauthenticated - Bearer token required",
+     *         @OA\JsonContent(ref="#/components/schemas/Error")
+     *     )
+     * )
+     */
+    public function logs(Request $request)
+    {
+        $perPage = min($request->input('per_page', 15), 100);
+        
+        $query = ImageGenerationLog::where('user_id', $request->user()->id)
+            ->orderBy('created_at', 'desc');
+        
+        // Apply filters
+        if ($request->has('endpoint')) {
+            $query->where('endpoint', $request->input('endpoint'));
+        }
+        
+        if ($request->has('status')) {
+            $query->where('status', $request->input('status'));
+        }
+        
+        $logs = $query->paginate($perPage);
+        
+        return response()->json([
+            'success' => true,
+            'data' => $logs->items(),
+            'pagination' => [
+                'total' => $logs->total(),
+                'per_page' => $logs->perPage(),
+                'current_page' => $logs->currentPage(),
+                'last_page' => $logs->lastPage(),
+            ]
+        ]);
+    }
+
+    /**
+     * Get specific log details
+     *
+     * @OA\Get(
+     *     path="/api/v1/images/logs/{id}",
+     *     summary="Get image generation log details",
+     *     description="Get detailed information about a specific image generation log. Requires Bearer token authentication.",
+     *     tags={"AI Image Generation"},
+     *     security={{"sanctum":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         description="Log ID",
+     *         required=true,
+     *         @OA\Schema(type="integer")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Log details retrieved successfully",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="data", type="object",
+     *                 @OA\Property(property="id", type="integer", example=1),
+     *                 @OA\Property(property="endpoint", type="string", example="generate"),
+     *                 @OA\Property(property="model", type="string", example="gemini-2.5-flash-image"),
+     *                 @OA\Property(property="prompt", type="string", example="A beautiful sunset over mountains"),
+     *                 @OA\Property(property="input_parameters", type="object"),
+     *                 @OA\Property(property="output_images", type="array", @OA\Items(type="string")),
+     *                 @OA\Property(property="credits_used", type="integer", example=10),
+     *                 @OA\Property(property="status", type="string", example="success"),
+     *                 @OA\Property(property="error_message", type="string", nullable=true),
+     *                 @OA\Property(property="response_time", type="integer", example=15000),
+     *                 @OA\Property(property="created_at", type="string", example="2025-11-13T01:30:00.000000Z")
+     *             )
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=404,
+     *         description="Log not found",
+     *         @OA\JsonContent(ref="#/components/schemas/Error")
+     *     ),
+     *     @OA\Response(
+     *         response=401,
+     *         description="Unauthenticated - Bearer token required",
+     *         @OA\JsonContent(ref="#/components/schemas/Error")
+     *     )
+     * )
+     */
+    public function logDetail(Request $request, $id)
+    {
+        $log = ImageGenerationLog::where('user_id', $request->user()->id)
+            ->where('id', $id)
+            ->first();
+        
+        if (!$log) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Log not found'
+            ], 404);
+        }
+        
+        return response()->json([
+            'success' => true,
+            'data' => $log
         ]);
     }
 }

@@ -39,6 +39,8 @@ Route::prefix('v1')->group(function () {
             Route::post('/edit-mask', [ImageController::class, 'editWithMask']); // Imagen mask-based editing
             Route::post('/upscale', [ImageController::class, 'upscale']); // Imagen upscaling
             Route::get('/settings', [ImageController::class, 'settings']);
+            Route::get('/logs', [ImageController::class, 'logs']); // Get user's generation logs
+            Route::get('/logs/{id}', [ImageController::class, 'logDetail']); // Get specific log details
         });
     });
 });
